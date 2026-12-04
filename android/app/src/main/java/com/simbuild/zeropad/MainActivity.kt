@@ -58,8 +58,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,6 +104,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Keep system bars visible; Compose safeDrawingPadding() reserves their insets.
+        // Immersive mode made transient bars overlap the controller UI.
+        window.statusBarColor = android.graphics.Color.rgb(8, 9, 11)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 9, 11)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val settings = SavedSettings(this)
         setContent {
@@ -135,10 +137,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         inBackground = false
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
+        // Keep status/navigation bars visible; safeDrawingPadding() prevents content overlap.
     }
 
     override fun onPause() {
@@ -254,38 +253,39 @@ private fun ControllerScreen(
 
     if (!connected) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("ZEROPAD", fontSize = 26.sp, color = ink)
-                    Text("PHONE AS YOUR GAMEPAD", fontSize = 11.sp, color = muted, letterSpacing = 1.4.sp)
+                    Text("ZEROPAD", fontSize = 22.sp, color = ink)
+                    Text("PHONE AS YOUR GAMEPAD", fontSize = 9.sp, color = muted, letterSpacing = 1.2.sp)
                 }
                 Button(onClick = { setDarkMode(!darkMode) }, shape = RoundedCornerShape(12.dp)) { Text(if (darkMode) "Light" else "Dark") }
             }
             Column(
-                Modifier.fillMaxWidth().background(surface, RoundedCornerShape(20.dp)).border(1.dp, border, RoundedCornerShape(20.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxWidth().background(surface, RoundedCornerShape(16.dp)).border(1.dp, border, RoundedCornerShape(16.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("Connect to PC", fontSize = 20.sp, color = ink)
-                Text("Enter the details shown in the ZeroPad window on your PC. They are remembered.", fontSize = 12.sp, color = muted)
+                Text("Connect to PC", fontSize = 18.sp, color = ink)
+                Text("Enter the address and six-digit PIN from the Windows app.", fontSize = 11.sp, color = muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (mode in TransportMode.values()) {
                         val on = transport == mode
                         Button(
                             onClick = { transport = mode },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (on) Accent else surface, contentColor = if (on) Color.White else ink)
                         ) { Text(if (mode == TransportMode.WIFI) "Wi-Fi" else "USB / ADB") }
                     }
                 }
                 if (transport == TransportMode.WIFI) {
-                    OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("PC address") }, placeholder = { Text("192.168.1.10") })
+                    OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth().height(56.dp), singleLine = true, label = { Text("PC address", fontSize = 12.sp) }, placeholder = { Text("192.168.1.10", fontSize = 12.sp) })
                 } else {
-                    Text("Enable USB debugging, plug in the cable, then on the PC run:  adb reverse tcp:26761 tcp:26761", fontSize = 11.sp, color = muted)
+                    Text("Enable USB debugging, connect the cable, then run adb reverse tcp:26761 tcp:26761 on the PC.", fontSize = 10.sp, color = muted)
                 }
-                OutlinedTextField(pairingKey, { pairingKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Pairing key") })
+                OutlinedTextField(pairingKey, { pairingKey = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth().height(56.dp), singleLine = true, label = { Text("6-digit pairing PIN", fontSize = 12.sp) }, placeholder = { Text("123456", fontSize = 12.sp) })
                 Button(
                     onClick = {
                         settings.host = host.trim(); settings.key = pairingKey.trim(); settings.usb = transport == TransportMode.USB
@@ -295,29 +295,25 @@ private fun ControllerScreen(
                         connected = true
                     },
                     enabled = pairingKey.isNotBlank() && (transport == TransportMode.USB || host.isNotBlank()),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Open controller") }
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
+                ) { Text("Open controller", fontSize = 13.sp) }
                 Text(status, fontSize = 12.sp, color = muted)
             }
-            Text("QUICK SETUP", fontSize = 11.sp, color = muted, letterSpacing = 1.4.sp)
-            for (step in listOf(
-                "01  Install ViGEmBus on the PC (once), then run ZeroPad.exe",
-                "02  Same private Wi-Fi as the PC, or connect USB/ADB",
-                "03  Type the PC address and pairing key shown in the ZeroPad window"
-            )) Text(step, color = ink, modifier = Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).padding(14.dp))
+            Text("Private Wi-Fi only · Install ViGEmBus on Windows for game input.", fontSize = 10.sp, color = muted)
         }
     } else {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-            val topBar = 40.dp
-            val shoulderRow = 46.dp
-            val gaps = 28.dp
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 10.dp, vertical = 4.dp)) {
+            val topBar = 34.dp
+            val shoulderRow = 38.dp
+            val gaps = 18.dp
             val byHeight = maxHeight - topBar - shoulderRow - gaps
-            val byWidth = (maxWidth - 150.dp) / 4   // two sticks + two 3x3 button blocks share the width
-            val stick = minOf(byHeight, byWidth, 190.dp).coerceAtLeast(96.dp)
+            val byWidth = (maxWidth - 116.dp) / 4   // compact sizing leaves room for all controls
+            val stick = minOf(byHeight, byWidth, 154.dp).coerceAtLeast(72.dp)
             val cell = stick / 3
 
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(Modifier.fillMaxWidth().height(topBar), verticalAlignment = Alignment.CenterVertically) {
                     Text("ZEROPAD", fontSize = 16.sp, color = ink)
                     Spacer(Modifier.width(12.dp))
@@ -451,7 +447,7 @@ private fun PadButton(label: String, active: Boolean, cell: Dp, ink: Color, surf
             .pressable { down -> if (down) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onInput(down) },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 15.sp, color = if (active) Color.White else ink)
+        Text(label, fontSize = 13.sp, color = if (active) Color.White else ink)
     }
 }
 
@@ -459,12 +455,12 @@ private fun PadButton(label: String, active: Boolean, cell: Dp, ink: Color, surf
 private fun ShoulderButton(label: String, active: Boolean, ink: Color, surface: Color, border: Color, onInput: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
     Box(
-        Modifier.height(40.dp).width(if (label.length > 2) 76.dp else 60.dp)
+        Modifier.height(32.dp).width(if (label.length > 2) 64.dp else 48.dp)
             .background(if (active) Accent else surface, RoundedCornerShape(12.dp))
             .border(1.dp, if (active) Accent else border, RoundedCornerShape(12.dp))
             .pressable { down -> if (down) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onInput(down) },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = if (label.length > 2) 11.sp else 14.sp, color = if (active) Color.White else ink)
+        Text(label, fontSize = if (label.length > 2) 9.sp else 12.sp, color = if (active) Color.White else ink)
     }
 }
