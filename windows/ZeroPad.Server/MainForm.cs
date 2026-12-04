@@ -175,7 +175,6 @@ internal sealed class MainForm : Form
 
     private void StopServer()
     {
-        _timer.Stop();
         _server?.Dispose(); _server = null;
         if (_host is not null) _host = null;
         _pad = null;
@@ -208,7 +207,7 @@ internal sealed class MainForm : Form
 
     private void Append(string line)
     {
-        if (InvokeRequired) { BeginInvoke(() => Append(line)); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => Append(line))); return; }
         _log.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
     }
 }
