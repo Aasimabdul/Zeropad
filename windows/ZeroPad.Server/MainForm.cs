@@ -1,0 +1,213 @@
+using System.Drawing;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+
+namespace ZeroPad.Server;
+
+internal sealed class MainForm : Form
+{
+    private static readonly Color Back = Color.FromArgb(10, 14, 23);
+    private static readonly Color Panel = Color.FromArgb(19, 26, 40);
+    private static readonly Color Cyan = Color.FromArgb(54, 211, 230);
+    private static readonly Color TextColor = Color.FromArgb(235, 242, 250);
+    private readonly Label _status = new();
+    private readonly Label _driver = new();
+    private readonly TextBox _ip = new();
+    private readonly TextBox _pin = new();
+    private readonly TextBox _log = new();
+    private readonly Button _toggle = new();
+    private readonly System.Windows.Forms.Timer _timer = new();
+    private ZeroPadServer? _server;
+    private ControllerHost? _host;
+    private IPadSink? _pad;
+    private string _pairingPin = "";
+    private bool _running;
+
+    public MainForm()
+    {
+        Text = "ZeroPad";
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(760, 600);
+        Size = new Size(900, 690);
+        BackColor = Back;
+        ForeColor = TextColor;
+        Font = new Font("Segoe UI", 10);
+        BuildLayout();
+        FormClosing += (_, _) => StopServer();
+        Shown += (_, _) => StartServer();
+        _timer.Interval = 1000;
+        _timer.Tick += (_, _) => RefreshAddresses();
+        _timer.Start();
+    }
+
+    private void BuildLayout()
+    {
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 5, BackColor = Back };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 145));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));
+        Controls.Add(root);
+
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Back };
+        var title = new Label { Text = "ZeroPad", Font = new Font("Segoe UI Semibold", 26, FontStyle.Bold), ForeColor = Cyan, AutoSize = true, Location = new Point(0, 0) };
+        var subtitle = new Label { Text = "YOUR PHONE. YOUR GAMEPAD.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(3, 47), Font = new Font("Segoe UI", 9) };
+        header.Controls.Add(title); header.Controls.Add(subtitle); root.Controls.Add(header, 0, 0);
+
+        var pairing = Card(root, 1, "PAIR YOUR PHONE");
+        AddField(pairing, "PC address", _ip, 16, 43, 290);
+        AddField(pairing, "6-digit pairing PIN", _pin, 330, 43, 220);
+        _ip.ReadOnly = true; _pin.ReadOnly = true;
+        StyleInput(_ip); StyleInput(_pin);
+        var copyIp = MakeButton("Copy IP", 570, 43, 100, 36);
+        copyIp.Click += (_, _) => Copy(_ip.Text);
+        var copyPin = MakeButton("Copy PIN", 680, 43, 100, 36);
+        copyPin.Click += (_, _) => Copy(_pin.Text);
+        pairing.Controls.Add(copyIp); pairing.Controls.Add(copyPin);
+        var hint = new Label { Text = "Enter these in the ZeroPad Android app. Keep both devices on the same private Wi-Fi.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(16, 100) };
+        pairing.Controls.Add(hint);
+
+        var health = Card(root, 2, "CONNECTION & CONTROLLER");
+        _status.Text = "Starting local server…";
+        _status.Location = new Point(16, 44); _status.AutoSize = true; _status.ForeColor = Cyan;
+        _driver.Text = "Checking virtual controller driver…";
+        _driver.Location = new Point(16, 78); _driver.AutoSize = true; _driver.ForeColor = TextColor;
+        health.Controls.Add(_status); health.Controls.Add(_driver);
+        var refresh = MakeButton("Refresh", 680, 42, 100, 36);
+        refresh.Click += (_, _) => RefreshAddresses();
+        health.Controls.Add(refresh);
+
+        var logCard = Card(root, 3, "ACTIVITY");
+        _log.Dock = DockStyle.Fill; _log.Multiline = true; _log.ReadOnly = true; _log.ScrollBars = ScrollBars.Vertical;
+        _log.BorderStyle = BorderStyle.None; _log.BackColor = Panel; _log.ForeColor = Color.Gainsboro;
+        _log.Font = new Font("Consolas", 9); _log.Margin = new Padding(14);
+        logCard.Controls.Add(_log);
+
+        var footer = new Panel { Dock = DockStyle.Fill, BackColor = Back };
+        _toggle.Text = "Stop server"; _toggle.Size = new Size(150, 38); _toggle.Location = new Point(0, 5);
+        StyleButton(_toggle, true);
+        _toggle.Click += (_, _) => { if (_running) StopServer(); else StartServer(); };
+        footer.Controls.Add(_toggle);
+        var safety = new Label { Text = "Private network only · Do not port-forward UDP 26760", ForeColor = Color.Silver, AutoSize = true, Location = new Point(170, 15) };
+        footer.Controls.Add(safety); root.Controls.Add(footer, 0, 4);
+    }
+
+    private Panel Card(TableLayoutPanel root, int row, string heading)
+    {
+        var card = new Panel { Dock = DockStyle.Fill, BackColor = Panel, Padding = new Padding(14), Margin = new Padding(0, 0, 0, 12) };
+        var title = new Label { Text = heading, Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold), ForeColor = Cyan, AutoSize = true, Location = new Point(16, 12) };
+        card.Controls.Add(title); root.Controls.Add(card, 0, row); return card;
+    }
+
+    private void AddField(Control parent, string label, TextBox box, int x, int y, int width)
+    {
+        parent.Controls.Add(new Label { Text = label, ForeColor = Color.Silver, AutoSize = true, Location = new Point(x, y) });
+        box.Location = new Point(x, y + 23); box.Size = new Size(width, 34); parent.Controls.Add(box);
+    }
+
+    private Button MakeButton(string text, int x, int y, int width, int height)
+    {
+        var button = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, height), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
+        StyleButton(button, false); return button;
+    }
+
+    private static void StyleButton(Button b, bool primary)
+    {
+        b.BackColor = primary ? Cyan : Color.FromArgb(32, 44, 62);
+        b.ForeColor = primary ? Back : TextColor;
+        b.FlatAppearance.BorderSize = primary ? 0 : 1;
+        b.FlatAppearance.BorderColor = Cyan;
+        b.Font = new Font("Segoe UI Semibold", 9, FontStyle.Bold);
+    }
+
+    private static void StyleInput(TextBox box)
+    {
+        box.BackColor = Color.FromArgb(9, 13, 21); box.ForeColor = TextColor;
+        box.BorderStyle = BorderStyle.FixedSingle; box.Font = new Font("Consolas", 12, FontStyle.Bold);
+    }
+
+    private void Copy(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        Clipboard.SetText(value);
+        Append("Copied value to clipboard.");
+    }
+
+    private void StartServer()
+    {
+        if (_running) return;
+        try
+        {
+            _pairingPin = PairingKey.LoadOrCreatePin();
+            _pin.Text = _pairingPin;
+            RefreshAddresses();
+            try
+            {
+                _pad = new VirtualController();
+                _driver.Text = "Virtual Xbox 360 controller: READY";
+                _driver.ForeColor = Cyan;
+            }
+            catch (Exception ex)
+            {
+                _pad = null;
+                _driver.Text = "Virtual controller unavailable — install ViGEmBus";
+                _driver.ForeColor = Color.Orange;
+                Append("Driver unavailable: " + ex.GetType().Name + ". Games will not detect a controller until a supported driver is installed.");
+            }
+            _host = new ControllerHost(PairingKey.LoadOrCreate(), _pad, log: Append);
+            _server = new ZeroPadServer(_host, log: Append);
+            _server.Start();
+            _running = true;
+            _status.Text = "Server running · Wi-Fi UDP 26760 · USB TCP 26761";
+            _toggle.Text = "Stop server";
+            Append("ZeroPad companion started.");
+            Append("Only accept connections from devices you trust on your private network.");
+        }
+        catch (Exception ex)
+        {
+            Append("Could not start: " + ex.Message);
+            _status.Text = "Server failed to start";
+            _toggle.Text = "Start server";
+        }
+    }
+
+    private void StopServer()
+    {
+        _server?.Dispose(); _server = null;
+        if (_host is not null) _host = null;
+        _pad = null;
+        _running = false;
+        if (!IsDisposed) { _status.Text = "Server stopped"; _toggle.Text = "Start server"; }
+    }
+
+    private void RefreshAddresses()
+    {
+        if (IsDisposed) return;
+        var addresses = LocalAddresses();
+        var current = _ip.Text;
+        var preferred = addresses.FirstOrDefault(a => a.StartsWith("192.168.") || a.StartsWith("10.") || a.StartsWith("172."));
+        _ip.Text = preferred ?? addresses.FirstOrDefault() ?? "(no network found)";
+        if (current != _ip.Text && _running) Append("Network address refreshed.");
+    }
+
+    private static List<string> LocalAddresses()
+    {
+        var list = new List<string>();
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+            foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                if (ua.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ua.Address) && !ua.Address.ToString().StartsWith("169.254."))
+                    list.Add(ua.Address.ToString());
+        }
+        return list;
+    }
+
+    private void Append(string line)
+    {
+        if (InvokeRequired) { BeginInvoke(new Action(() => Append(line))); return; }
+        _log.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
+    }
+}
