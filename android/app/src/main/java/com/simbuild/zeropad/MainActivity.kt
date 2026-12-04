@@ -294,7 +294,7 @@ private fun ControllerScreen(
                         transportReady = false; hostSeen = false
                         connected = true
                     },
-                    enabled = pairingKey.isNotBlank() && (transport == TransportMode.USB || host.isNotBlank()),
+                    enabled = pairingKey.length == 6 && (transport == TransportMode.USB || host.isNotBlank()),
                     modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
