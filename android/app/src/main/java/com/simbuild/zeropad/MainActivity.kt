@@ -53,6 +53,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -254,38 +256,88 @@ private fun ControllerScreen(
 
     if (!connected) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("ZEROPAD", fontSize = 26.sp, color = ink)
-                    Text("PHONE AS YOUR GAMEPAD", fontSize = 11.sp, color = muted, letterSpacing = 1.4.sp)
-                }
-                Button(onClick = { setDarkMode(!darkMode) }, shape = RoundedCornerShape(12.dp)) { Text(if (darkMode) "Light" else "Dark") }
-            }
-            Column(
-                Modifier.fillMaxWidth().background(surface, RoundedCornerShape(20.dp)).border(1.dp, border, RoundedCornerShape(20.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Connect to PC", fontSize = 20.sp, color = ink)
-                Text("Enter the details shown in the ZeroPad window on your PC. They are remembered.", fontSize = 12.sp, color = muted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("ZEROPAD", fontSize = 28.sp, color = ink, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("PHONE AS YOUR GAMEPAD", fontSize = 11.sp, color = muted, letterSpacing = 1.6.sp)
+                }
+                OutlinedButton(
+                    onClick = { setDarkMode(!darkMode) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(42.dp)
+                ) { Text(if (darkMode) "Light" else "Dark") }
+            }
+
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(surface, RoundedCornerShape(24.dp))
+                    .border(1.dp, border, RoundedCornerShape(24.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Connect to PC", fontSize = 21.sp, color = ink)
+                    Text(
+                        "Enter the details shown in the ZeroPad window on your PC. They are remembered.",
+                        fontSize = 13.sp,
+                        color = muted,
+                        lineHeight = 18.sp
+                    )
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     for (mode in TransportMode.values()) {
                         val on = transport == mode
                         Button(
                             onClick = { transport = mode },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (on) Accent else surface, contentColor = if (on) Color.White else ink)
-                        ) { Text(if (mode == TransportMode.WIFI) "Wi-Fi" else "USB / ADB") }
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (on) Accent else surface,
+                                contentColor = if (on) Color.White else ink
+                            )
+                        ) {
+                            Text(if (mode == TransportMode.WIFI) "Wi-Fi" else "USB / ADB")
+                        }
                     }
                 }
+
                 if (transport == TransportMode.WIFI) {
-                    OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("PC address") }, placeholder = { Text("192.168.1.10") })
+                    OutlinedTextField(
+                        host,
+                        { host = it },
+                        Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("PC address") },
+                        placeholder = { Text("192.168.1.10") }
+                    )
                 } else {
-                    Text("Enable USB debugging, plug in the cable, then on the PC run:  adb reverse tcp:26761 tcp:26761", fontSize = 11.sp, color = muted)
+                    Text(
+                        "Enable USB debugging, plug in the cable, then on the PC run:\nadb reverse tcp:26761 tcp:26761",
+                        fontSize = 12.sp,
+                        color = muted,
+                        lineHeight = 18.sp
+                    )
                 }
-                OutlinedTextField(pairingKey, { pairingKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Pairing key") })
+
+                OutlinedTextField(
+                    pairingKey,
+                    { pairingKey = it },
+                    Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Pairing key") }
+                )
+
                 Button(
                     onClick = {
                         settings.host = host.trim(); settings.key = pairingKey.trim(); settings.usb = transport == TransportMode.USB
@@ -295,59 +347,124 @@ private fun ControllerScreen(
                         connected = true
                     },
                     enabled = pairingKey.isNotBlank() && (transport == TransportMode.USB || host.isNotBlank()),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Open controller") }
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) { Text("Open controller", fontSize = 16.sp) }
+
                 Text(status, fontSize = 12.sp, color = muted)
             }
-            Text("QUICK SETUP", fontSize = 11.sp, color = muted, letterSpacing = 1.4.sp)
-            for (step in listOf(
-                "01  Install ViGEmBus on the PC (once), then run ZeroPad.exe",
-                "02  Same private Wi-Fi as the PC, or connect USB/ADB",
-                "03  Type the PC address and pairing key shown in the ZeroPad window"
-            )) Text(step, color = ink, modifier = Modifier.fillMaxWidth().background(surface, RoundedCornerShape(12.dp)).padding(14.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("QUICK SETUP", fontSize = 11.sp, color = muted, letterSpacing = 1.6.sp)
+                for (step in listOf(
+                    "01  Install ViGEmBus on the PC (once), then run ZeroPad.exe",
+                    "02  Same private Wi-Fi as the PC, or connect USB/ADB",
+                    "03  Type the PC address and pairing key shown in the ZeroPad window"
+                )) {
+                    Text(
+                        step,
+                        color = ink,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(surface, RoundedCornerShape(16.dp))
+                            .border(1.dp, border, RoundedCornerShape(16.dp))
+                            .padding(16.dp)
+                    )
+                }
+            }
         }
     } else {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-            val topBar = 40.dp
-            val shoulderRow = 46.dp
-            val gaps = 28.dp
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            val topBar = 48.dp
+            val shoulderRow = 52.dp
+            val gaps = 26.dp
             val byHeight = maxHeight - topBar - shoulderRow - gaps
-            val byWidth = (maxWidth - 150.dp) / 4   // two sticks + two 3x3 button blocks share the width
+            val byWidth = (maxWidth - 170.dp) / 4
             val stick = minOf(byHeight, byWidth, 190.dp).coerceAtLeast(96.dp)
             val cell = stick / 3
 
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth().height(topBar), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ZEROPAD", fontSize = 16.sp, color = ink)
+            Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().height(topBar),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("ZEROPAD", fontSize = 16.sp, color = ink, letterSpacing = 1.sp)
                     Spacer(Modifier.width(12.dp))
                     Text(
                         (if (hostSeen) "● PC connected" else "● Waiting for PC") + (latencyMs?.let { " · $it ms" } ?: ""),
-                        fontSize = 12.sp, color = if (hostSeen) Accent else muted
+                        fontSize = 12.sp,
+                        color = if (hostSeen) Accent else muted,
+                        maxLines = 1
                     )
                     Spacer(Modifier.weight(1f))
-                    Text(status, fontSize = 10.sp, color = muted, maxLines = 1, modifier = Modifier.weight(3f))
-                    OutlinedButton(onClick = { connected = false; transportReady = false; hostSeen = false; latencyMs = null; status = "Disconnected"; client.close(); releaseEverything() }, modifier = Modifier.height(34.dp)) { Text("Exit", fontSize = 12.sp) }
+                    Text(
+                        status,
+                        fontSize = 10.sp,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(2f)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            connected = false
+                            transportReady = false
+                            hostSeen = false
+                            latencyMs = null
+                            status = "Disconnected"
+                            client.close()
+                            releaseEverything()
+                        },
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Exit", fontSize = 12.sp) }
                 }
-                Row(Modifier.fillMaxWidth().height(shoulderRow), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                Row(
+                    Modifier.fillMaxWidth().height(shoulderRow),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ShoulderButton("LT", "LT" in pressed, ink, surface, border) { update(pressed, "LT", it) }
                         ShoulderButton("LB", "LB" in pressed, ink, surface, border) { update(pressed, "LB", it) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ShoulderButton("SELECT", "SELECT" in pressed, ink, surface, border) { update(pressed, "SELECT", it) }
                         ShoulderButton("START", "START" in pressed, ink, surface, border) { update(pressed, "START", it) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ShoulderButton("RB", "RB" in pressed, ink, surface, border) { update(pressed, "RB", it) }
                         ShoulderButton("RT", "RT" in pressed, ink, surface, border) { update(pressed, "RT", it) }
                     }
                 }
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+
+                Row(
+                    Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     StickPad(stick, "L3" in pressed, bg, ink, border, Accent) { s -> leftX = s.x; leftY = s.y }
-                    DiamondButtons(cell, listOf("UP", "LEFT", "RIGHT", "DOWN"), listOf("▲", "◀", "▶", "▼"), pressed, ink, surface, border)
-                    Spacer(Modifier.weight(1f))
-                    DiamondButtons(cell, listOf("Y", "X", "B", "A"), listOf("Y", "X", "B", "A"), pressed, ink, surface, border)
+
+                    Box(
+                        Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(22.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DiamondButtons(cell, listOf("UP", "LEFT", "RIGHT", "DOWN"), listOf("▲", "◀", "▶", "▼"), pressed, ink, surface, border)
+                            DiamondButtons(cell, listOf("Y", "X", "B", "A"), listOf("Y", "X", "B", "A"), pressed, ink, surface, border)
+                        }
+                    }
+
                     StickPad(stick, "R3" in pressed, bg, ink, border, Accent) { s -> rightX = s.x; rightY = s.y }
                 }
             }
@@ -366,18 +483,19 @@ private fun update(pressed: MutableList<String>, key: String, down: Boolean) {
  */
 @Composable
 private fun StickPad(size: Dp, active: Boolean, bg: Color, ink: Color, border: Color, accent: Color, onStick: (Stick) -> Unit) {
-    var thumb by remember { mutableStateOf<Offset?>(null) }   // finger position relative to the centre, in px
+    var thumb by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
-    val knob = size * 0.4f
+    val knob = size * 0.40f
     val knobPx = with(density) { knob.toPx() }
     val sizePx = with(density) { size.toPx() }
-    val radiusPx = (sizePx - knobPx) / 2f                       // distance of the knob centre at full deflection
+    val radiusPx = (sizePx - knobPx) / 2f
     val shown = thumb?.let { StickMath.knobOffset(it.x, it.y, radiusPx) } ?: Pair(0f, 0f)
 
     Box(
         Modifier.size(size)
             .background(bg, CircleShape)
-            .border(if (thumb != null) 2.dp else 1.dp, if (thumb != null) accent else border, CircleShape)
+            .border(1.dp, border, CircleShape)
+            .border(if (thumb != null) 2.dp else 1.dp, if (thumb != null) accent else border.copy(alpha = 0.45f), CircleShape)
             .pointerInput(radiusPx) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -406,6 +524,10 @@ private fun StickPad(size: Dp, active: Boolean, bg: Color, ink: Color, border: C
             },
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            Modifier.size(size * 0.62f)
+                .border(1.dp, border.copy(alpha = 0.55f), CircleShape)
+        )
         Box(
             Modifier.offset { IntOffset(shown.first.roundToInt(), shown.second.roundToInt()) }
                 .size(knob)
@@ -459,12 +581,17 @@ private fun PadButton(label: String, active: Boolean, cell: Dp, ink: Color, surf
 private fun ShoulderButton(label: String, active: Boolean, ink: Color, surface: Color, border: Color, onInput: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
     Box(
-        Modifier.height(40.dp).width(if (label.length > 2) 76.dp else 60.dp)
-            .background(if (active) Accent else surface, RoundedCornerShape(12.dp))
-            .border(1.dp, if (active) Accent else border, RoundedCornerShape(12.dp))
+        Modifier.height(42.dp).width(74.dp)
+            .background(if (active) Accent else surface, RoundedCornerShape(14.dp))
+            .border(1.dp, if (active) Accent else border, RoundedCornerShape(14.dp))
             .pressable { down -> if (down) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onInput(down) },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = if (label.length > 2) 11.sp else 14.sp, color = if (active) Color.White else ink)
+        Text(
+            label,
+            fontSize = if (label.length > 2) 11.sp else 14.sp,
+            color = if (active) Color.White else ink,
+            maxLines = 1
+        )
     }
 }
