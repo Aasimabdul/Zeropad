@@ -161,6 +161,13 @@ private fun ControllerScreen(
     val pressed = remember { mutableStateListOf<String>() }
     val client = remember { GamepadTransportClient() }
     var transport by remember { mutableStateOf(if (settings.usb) TransportMode.USB else TransportMode.WIFI) }
+    var host by remember { mutableStateOf(settings.host) }
+    var pairingKey by remember { mutableStateOf(settings.key) }
+    var connected by remember { mutableStateOf(false) }
+    var transportReady by remember { mutableStateOf(false) }
+    var hostSeen by remember { mutableStateOf(false) }
+    var latencyMs by remember { mutableStateOf<Long?>(null) }
+    var status by remember { mutableStateOf("Not connected") }
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         val contents = result.contents
         if (contents != null) {
@@ -182,13 +189,6 @@ private fun ControllerScreen(
             }
         }
     }
-    var host by remember { mutableStateOf(settings.host) }
-    var pairingKey by remember { mutableStateOf(settings.key) }
-    var connected by remember { mutableStateOf(false) }
-    var transportReady by remember { mutableStateOf(false) }
-    var hostSeen by remember { mutableStateOf(false) }
-    var latencyMs by remember { mutableStateOf<Long?>(null) }
-    var status by remember { mutableStateOf("Not connected") }
     var leftX by remember { mutableFloatStateOf(0f) }
     var leftY by remember { mutableFloatStateOf(0f) }
     var rightX by remember { mutableFloatStateOf(0f) }
