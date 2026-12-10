@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using Microsoft.Win32;
 
 namespace ZeroPad.Server;
 
@@ -23,19 +24,33 @@ internal sealed class MainForm : Form
     private IPadSink? _pad;
     private string _pairingPin = "";
     private bool _running;
+    private bool _allowExit;
+    private readonly bool _startHidden;
+    private readonly NotifyIcon _tray;
+    private readonly ToolStripMenuItem _autoStartItem;
 
-    public MainForm()
+    public MainForm(bool startHidden = false)
     {
         Text = "ZeroPad";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(760, 600);
+        MinimumSize = new Size(900, 690);
         Size = new Size(900, 690);
         BackColor = Back;
         ForeColor = TextColor;
         Font = new Font("Segoe UI", 10);
+        _startHidden = startHidden;
         BuildLayout();
-        FormClosing += (_, _) => StopServer();
-        Shown += (_, _) => StartServer();
+        var trayMenu = new ContextMenuStrip();
+        trayMenu.Items.Add("Open ZeroPad", null, (_, _) => RestoreFromTray());
+        trayMenu.Items.Add("Start / stop server", null, (_, _) => { if (_running) StopServer(); else StartServer(); });
+        _autoStartItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => SetAutoStart(!_autoStartItem.Checked)) { CheckOnClick = false, Checked = IsAutoStartEnabled() };
+        trayMenu.Items.Add(_autoStartItem);
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add("Exit ZeroPad", null, (_, _) => { _allowExit = true; Close(); });
+        _tray = new NotifyIcon { Text = "ZeroPad — gamepad server", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application, ContextMenuStrip = trayMenu, Visible = true };
+        _tray.DoubleClick += (_, _) => RestoreFromTray();
+        FormClosing += HandleFormClosing;
+        Shown += (_, _) => { StartServer(); if (_startHidden) Hide(); };
         _timer.Interval = 1000;
         _timer.Tick += (_, _) => RefreshAddresses();
         _timer.Start();
@@ -133,6 +148,51 @@ internal sealed class MainForm : Form
         if (string.IsNullOrWhiteSpace(value)) return;
         Clipboard.SetText(value);
         Append("Copied value to clipboard.");
+    }
+
+    private void RestoreFromTray()
+    {
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    private void HandleFormClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (!_allowExit && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            _tray.ShowBalloonTip(1800, "ZeroPad is still running", "The gamepad server remains available in the system tray.", ToolTipIcon.Info);
+            return;
+        }
+        StopServer();
+        _tray.Visible = false;
+        _tray.Dispose();
+    }
+
+    private static bool IsAutoStartEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", false);
+        return string.Equals(key?.GetValue("ZeroPad") as string, $"\"{Application.ExecutablePath}\" --background", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void SetAutoStart(bool enabled)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true)
+                ?? Registry.CurrentUser.CreateSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+            if (key is null) throw new InvalidOperationException("Could not access the Windows startup registry key.");
+            if (enabled) key.SetValue("ZeroPad", $"\"{Application.ExecutablePath}\" --background");
+            else key.DeleteValue("ZeroPad", false);
+            _autoStartItem.Checked = enabled;
+            Append(enabled ? "Windows auto-start enabled." : "Windows auto-start disabled.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Could not change the Windows startup setting. " + ex.Message, "ZeroPad", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void StartServer()
