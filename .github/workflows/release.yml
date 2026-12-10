@@ -37,29 +37,25 @@ jobs:
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Signing key (yours if the secrets exist, otherwise a one-off key)
+      - name: Require the persistent Android signing key
         id: key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           S_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           S_ALIAS: ${{ secrets.KEY_ALIAS }}
           S_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zeropad.jks"
-            echo "stable=yes" >> "$GITHUB_OUTPUT"
-            echo "KEYSTORE_PASSWORD=$S_PASS" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=$S_ALIAS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$S_KEYPASS" >> "$GITHUB_ENV"
-          else
-            keytool -genkeypair -keystore "$RUNNER_TEMP/zeropad.jks" -alias zeropad -keyalg RSA -keysize 2048 \
-              -validity 10000 -storepass zptemp123 -keypass zptemp123 -dname "CN=ZeroPad one-off build"
-            echo "stable=no" >> "$GITHUB_OUTPUT"
-            echo "KEYSTORE_PASSWORD=zptemp123" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=zeropad" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=zptemp123" >> "$GITHUB_ENV"
-            echo "::warning::No KEYSTORE_B64 secret, so the APK is signed with a one-off key."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$S_PASS" ] || [ -z "$S_ALIAS" ] || [ -z "$S_KEYPASS" ]; then
+            echo "::error::Configure KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD repository secrets before publishing. Refusing to create an APK with a temporary signing key."
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zeropad.jks"
+          test -s "$RUNNER_TEMP/zeropad.jks"
+          echo "stable=yes" >> "$GITHUB_OUTPUT"
+          echo "KEYSTORE_PASSWORD=$S_PASS" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$S_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$S_KEYPASS" >> "$GITHUB_ENV"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/zeropad.jks" >> "$GITHUB_ENV"
       - name: Unit tests (joystick math + protocol)
         working-directory: android
