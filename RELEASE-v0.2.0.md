@@ -7,3 +7,5 @@
 - CI validates the Windows build, protocol tests, Android build and unit tests.
 
 - Release workflow publishes the Windows server and installer; the Android client is distributed separately.
+
+Release assets are restricted to built binaries and installers.
