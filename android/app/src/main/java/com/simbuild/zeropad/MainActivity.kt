@@ -1,9 +1,11 @@
 package com.simbuild.zeropad
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -65,6 +67,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 private val Paper = Color(0xFFF7F7F5)
 private val Ink = Color(0xFF111111)
@@ -157,6 +161,27 @@ private fun ControllerScreen(
     val pressed = remember { mutableStateListOf<String>() }
     val client = remember { GamepadTransportClient() }
     var transport by remember { mutableStateOf(if (settings.usb) TransportMode.USB else TransportMode.WIFI) }
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents != null) {
+            runCatching {
+                val uri = Uri.parse(contents)
+                val scannedHost = uri.getQueryParameter("host").orEmpty().trim()
+                val scannedPin = uri.getQueryParameter("pin").orEmpty().trim()
+                require(uri.scheme == "zeropad" && uri.host == "pair") { "Not a ZeroPad pairing QR." }
+                require(scannedHost.isNotBlank() && scannedPin.matches(Regex("[0-9]{6}"))) { "Missing host or PIN." }
+                host = scannedHost
+                pairingKey = scannedPin
+                transport = TransportMode.WIFI
+                settings.host = scannedHost
+                settings.key = scannedPin
+                settings.usb = false
+                status = "QR details loaded · tap Open controller"
+            }.onFailure {
+                status = "Invalid ZeroPad pairing QR · enter the PC details manually"
+            }
+        }
+    }
     var host by remember { mutableStateOf(settings.host) }
     var pairingKey by remember { mutableStateOf(settings.key) }
     var connected by remember { mutableStateOf(false) }
@@ -292,7 +317,20 @@ private fun ControllerScreen(
                     }
                 }
                 if (transport == TransportMode.WIFI) {
-                    OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth().height(56.dp), singleLine = true, label = { Text("PC address", fontSize = 12.sp) }, placeholder = { Text("192.168.1.10", fontSize = 12.sp) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(host, { host = it }, Modifier.weight(1f).height(56.dp), singleLine = true, label = { Text("PC address", fontSize = 12.sp) }, placeholder = { Text("192.168.1.10", fontSize = 12.sp) })
+                        OutlinedButton(
+                            onClick = {
+                                val options = ScanOptions()
+                                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                    .setPrompt("Scan the Pair QR shown by ZeroPad on your PC")
+                                    .setBeepEnabled(false)
+                                    .setOrientationLocked(false)
+                                scanLauncher.launch(options)
+                            },
+                            modifier = Modifier.height(48.dp)
+                        ) { Text("Scan QR", fontSize = 12.sp) }
+                    }
                 } else {
                     Text("Enable USB debugging, connect the cable, then run adb reverse tcp:26761 tcp:26761 on the PC.", fontSize = 10.sp, color = muted)
                 }
