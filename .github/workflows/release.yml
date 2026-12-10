@@ -130,9 +130,9 @@ jobs:
           **Windows (PC):**
           1. Install the ViGEmBus driver once: https://github.com/nefarius/ViGEmBus/releases
           2. Unzip ZeroPad-${TAG}-windows-x64.zip and run ZeroPad.exe (allow Private networks in the Firewall prompt).
-          3. It shows your PC address and a pairing key.
+          3. It shows your PC address and a six-digit pairing PIN.
 
-          **Android (phone):** install ZeroPad-${TAG}-android.apk, type the PC address and pairing key, tap *Open controller*. Phone and PC must be on the same Wi-Fi (or use USB with adb reverse).
+          **Android (phone):** install ZeroPad-${TAG}-android.apk, type the PC address and six-digit PIN, tap *Open controller*. Phone and PC must be on the same Wi-Fi (or use USB with adb reverse).
 
           Check it worked: press Win+R, type joy.cpl, open the Xbox 360 controller's Properties and move the sticks.
 
