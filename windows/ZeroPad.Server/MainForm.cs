@@ -173,7 +173,7 @@ internal sealed class MainForm : Form
 
     private static bool IsAutoStartEnabled()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", false);
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false);
         return string.Equals(key?.GetValue("ZeroPad") as string, $"\"{Application.ExecutablePath}\" --background", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -181,8 +181,8 @@ internal sealed class MainForm : Form
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true)
-                ?? Registry.CurrentUser.CreateSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)
+                ?? Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
             if (key is null) throw new InvalidOperationException("Could not access the Windows startup registry key.");
             if (enabled) key.SetValue("ZeroPad", $"\"{Application.ExecutablePath}\" --background");
             else key.DeleteValue("ZeroPad", false);
