@@ -1,70 +1,63 @@
-# ZeroPad
+# ZeroPad receiver
 
-**ZeroPad** is an open-source Android-to-Windows gamepad project. The Android client uses Kotlin + Jetpack Compose; the Windows companion is C#/.NET 8. The intended output is an Xbox 360/XInput-compatible virtual controller.
+**ZeroPad** turns an Android phone into an Xbox 360 style game controller for a PC. This repository is the **PC side**: the receiver for Windows and Linux. The phone app lives in its own repository, [zeropad-remote](https://github.com/Aasimabdul/zeropad-remote).
 
-> **Status: first release (v0.1.0).** Android touch controller (landscape, two sticks, D-pad, ABXY, shoulders/triggers, Start/Select), authenticated Wi-Fi UDP and USB/ADB paths, Windows companion with a virtual Xbox 360 pad. The joystick maths, protocol and the whole phone-to-virtual-pad path are covered by automated tests (a recording pad stands in for the driver). It has **not** yet been tried on a real phone with a real game; please report what you see. QR pairing, tray UI/installer and hardware certification are not done.
+> **Status: early release.** The protocol, authentication and controller mapping are covered by automated tests. The Windows window and the Linux virtual pad have **not** yet been tried on real hardware with real games; please report what you see. QR pairing, an installer and hardware certification are not done.
 
 ## Download
 
-Get the latest APK and the Windows zip from [Releases](../../releases). Quick start: install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver, run `ZeroPad.exe`, enter the shown PC address and six-digit PIN in the phone app, then check `joy.cpl`.
+Get the Windows zip and the Linux archives from [Releases](../../releases).
 
-## Project layout
+| | |
+|---|---|
+| **Windows** | Install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver once, run `ZeroPad.exe`, then type the PC address and six-digit PIN it shows into the phone app. Check with `joy.cpl`. |
+| **Linux** | Unpack the archive, run `./install.sh` once (sets up the `/dev/uinput` permission), then run `zeropad`. See [linux/README.md](linux/README.md). |
 
-- `android/` — Kotlin + Jetpack Compose client (`com.simbuild.zeropad`)
-- `windows/` — .NET 8 Windows companion and optional virtual controller backend
-- `windows/ZeroPad.Server.Tests/` — protocol and authentication tests
-- `protocol/` — versioned controller state and authenticated message envelope
-- `docs/` — architecture, reference research, and driver evaluation
-- `.github/workflows/` — Android and Windows CI
+## Layout
 
-## Current prototype features
+- `core/` shared receiver logic: protocol, authentication, controller state, UDP/TCP listeners (`ZeroPad.Core`) and its tests
+- `windows/` Windows receiver: desktop window, tray icon, ViGEm virtual Xbox 360 pad
+- `linux/` Linux receiver: full-screen terminal view, `uinput` virtual Xbox 360 pad, udev rule, systemd unit
+- `protocol/` the wire protocol and `test-vectors.json`, which both repositories test against
+- `docs/` architecture, reference research, driver evaluation, hardware test plan
 
-- Press-and-release D-pad and ABXY/shoulder controls
-- Drag-based analog sticks and input diagnostics
-- Wi-Fi: authenticated UDP snapshots on port 26760
-- USB cable: ADB reverse TCP path on loopback port 26761 (requires USB debugging and platform-tools)
-- Six-digit pairing PIN expanded with SHA-256; HMAC-SHA256 authentication, timestamp/session/sequence checks, authenticated acknowledgements
-- Windows validation of controller fields and input timeout reset
-- Network round-trip-time display (not total touch-to-game latency)
-- Optional Xbox 360 virtual-controller adapter through ViGEmClient
-- Automated Android compile and Windows build/protocol-test workflows
+## How the two repositories fit together
+
+The phone app and the receivers only share the wire protocol. `protocol/README.md` in this repository is the source of truth; `zeropad-remote` keeps a copy of it and of `test-vectors.json`. A change to the protocol is made here first, the version number is raised for breaking changes, and the copy in `zeropad-remote` is updated to match. Both sides run their tests against the same vectors.
 
 ## Build
 
-Android requires JDK 17 and Android SDK platform 35. From the repository root:
-
-```bash
-gradle -p android assembleDebug
-```
-
-Windows requires the .NET 8 SDK:
+Windows needs the .NET 8 SDK:
 
 ```powershell
-dotnet build windows/ZeroPad.sln --configuration Release
-dotnet test windows/ZeroPad.sln --configuration Release
+dotnet build windows/ZeroPad.Windows.sln --configuration Release
+dotnet test windows/ZeroPad.Windows.sln --configuration Release
 dotnet run --project windows/ZeroPad.Server
 ```
 
-The Windows companion shows a six-digit pairing PIN in its desktop window. Enter the Windows PC's private-LAN IP and PIN in Android. Keep the PIN private and use a trusted network only. The protocol authenticates packets but does not encrypt them; do not expose UDP port 26760 to the public internet.
+Linux needs the .NET 8 SDK:
 
-For USB, enable USB debugging and run `adb reverse tcp:26761 tcp:26761` on Windows after connecting the phone. Select USB in the Android connection panel.
+```bash
+dotnet test linux/ZeroPad.Linux.sln --configuration Release
+dotnet run --project linux/ZeroPad.Linux
+```
 
-## Virtual controller driver
+The shared core and its tests build anywhere: `dotnet test core/ZeroPad.Core.sln`.
 
-The optional backend requires a separate ViGEmBus driver installation. ViGEmBus is retired/archived; ZeroPad does not bundle its installer. Review [driver evaluation](docs/driver-evaluation.md) and [reference research](docs/reference-research.md). If the driver is unavailable, authenticated packets can be diagnosed but games will not see a virtual controller.
+## Security
+
+Both receivers listen on UDP 26760 (Wi-Fi) and on loopback TCP 26761 (USB through `adb reverse`). A six-digit PIN is expanded with SHA-256 and every packet carries an HMAC-SHA256, with timestamp, session and sequence checks. Packets are authenticated but **not encrypted**. Use a trusted private network and never forward port 26760 to the internet.
 
 ## Known limitations
 
-- USB requires ADB and developer options; it is not native USB HID and needs physical-device verification.
-- Trigger controls are currently on/off, not analog pressure.
-- No end-to-end latency benchmark or 4 GB PC performance results have been measured.
-- Wi-Fi/USB/driver behavior has not been certified on physical Windows 10/11 systems.
-- A green CI build is compilation/test evidence only; it is not hardware certification.
+- Hardware behaviour on real Windows 10/11 and Linux desktops is unverified. A green CI build is compile and test evidence only.
+- Windows depends on the retired ViGEmBus driver; see [docs/driver-evaluation.md](docs/driver-evaluation.md).
+- Linux supports 64-bit systems (x86-64, arm64) and needs access to `/dev/uinput`.
+- The Linux receiver has a terminal view, not a graphical window.
+- USB mode needs ADB and developer options; it is not native USB HID.
 
-## Verification
+See [docs/test-plan.md](docs/test-plan.md) for the checks needed before claiming hardware support.
 
-See [the hardware acceptance and latency test plan](docs/test-plan.md) for the required Windows 10/11, USB/Wi-Fi, reconnect, and performance checks. Hardware tests are not claimed as complete.
+## License
 
-## License and contribution
-
-The repository uses GPL-3.0. Third-party dependencies retain their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+GPL-3.0. Third-party dependencies keep their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

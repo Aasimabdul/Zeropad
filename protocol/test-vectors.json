@@ -1,0 +1,84 @@
+{
+  "_comment": "Shared by the zeropad (server) and zeropad-remote (phone) repos. Both sides must produce/accept these exact bytes. Receiver clock is assumed to equal sentAt.",
+  "pin": "123456",
+  "keyHex": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+  "nowUnixMs": 1795630000000,
+  "valid": [
+    {
+      "name": "full state",
+      "envelope": {
+        "session": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "sentAt": 1795630000000,
+        "payload": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoic3RhdGUiLCJzZXF1ZW5jZSI6NDIsImJ1dHRvbnMiOlsiQSIsIkxCIiwiU1RBUlQiXSwiYXhlcyI6eyJsZWZ0WCI6LTEuMCwibGVmdFkiOjAuMCwicmlnaHRYIjowLjI1LCJyaWdodFkiOi0wLjV9LCJ0cmlnZ2VycyI6eyJsZWZ0IjowLjAsInJpZ2h0IjoxLjB9fQ==",
+        "mac": "v1BLvrcsfskbEM9RvThpA7O3PENYEtde/ENcCnLerrg="
+      },
+      "expectedState": {
+        "version": 1,
+        "type": "state",
+        "sequence": 42,
+        "buttons": [
+          "A",
+          "LB",
+          "START"
+        ],
+        "axes": {
+          "leftX": -1.0,
+          "leftY": 0.0,
+          "rightX": 0.25,
+          "rightY": -0.5
+        },
+        "triggers": {
+          "left": 0.0,
+          "right": 1.0
+        }
+      }
+    },
+    {
+      "name": "neutral state",
+      "envelope": {
+        "session": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "sentAt": 1795630000000,
+        "payload": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoic3RhdGUiLCJzZXF1ZW5jZSI6MSwiYnV0dG9ucyI6W10sImF4ZXMiOnsibGVmdFgiOjAuMCwibGVmdFkiOjAuMCwicmlnaHRYIjowLjAsInJpZ2h0WSI6MC4wfSwidHJpZ2dlcnMiOnsibGVmdCI6MC4wLCJyaWdodCI6MC4wfX0=",
+        "mac": "svi/noGttlYgzGkWqloM4WSeuNSh4ha0NhO0PAR9cIE="
+      },
+      "expectedState": {
+        "version": 1,
+        "type": "state",
+        "sequence": 1,
+        "buttons": [],
+        "axes": {
+          "leftX": 0.0,
+          "leftY": 0.0,
+          "rightX": 0.0,
+          "rightY": 0.0
+        },
+        "triggers": {
+          "left": 0.0,
+          "right": 0.0
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "wrong mac",
+      "envelope": {
+        "session": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "sentAt": 1795630000000,
+        "payload": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoic3RhdGUiLCJzZXF1ZW5jZSI6NDIsImJ1dHRvbnMiOlsiQSIsIkxCIiwiU1RBUlQiXSwiYXhlcyI6eyJsZWZ0WCI6LTEuMCwibGVmdFkiOjAuMCwicmlnaHRYIjowLjI1LCJyaWdodFkiOi0wLjV9LCJ0cmlnZ2VycyI6eyJsZWZ0IjowLjAsInJpZ2h0IjoxLjB9fQ==",
+        "mac": "RDYZPBIya2Rgdxx59NffIumy/mZpjIniE84ic8Cp17I="
+      },
+      "reason": "Authentication failed"
+    },
+    {
+      "name": "expired (30 s old)",
+      "envelope": {
+        "session": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "sentAt": 1795629970000,
+        "payload": "eyJ2ZXJzaW9uIjoxLCJ0eXBlIjoic3RhdGUiLCJzZXF1ZW5jZSI6NDIsImJ1dHRvbnMiOlsiQSIsIkxCIiwiU1RBUlQiXSwiYXhlcyI6eyJsZWZ0WCI6LTEuMCwibGVmdFkiOjAuMCwicmlnaHRYIjowLjI1LCJyaWdodFkiOi0wLjV9LCJ0cmlnZ2VycyI6eyJsZWZ0IjowLjAsInJpZ2h0IjoxLjB9fQ==",
+        "mac": "Xq7bTJdC91Fe5Z1EqP8XRFdJk+UnP9tmVsCryaUkrT8="
+      },
+      "reason": "Expired message"
+    }
+  ]
+}

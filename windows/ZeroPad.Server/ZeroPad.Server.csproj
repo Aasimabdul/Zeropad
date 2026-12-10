@@ -7,13 +7,16 @@
     <Nullable>enable</Nullable>
     <AssemblyName>ZeroPad</AssemblyName>
     <RootNamespace>ZeroPad.Server</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>ZeroPad</Product>
     <ApplicationIcon>zeropad.ico</ApplicationIcon>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
-    <ProjectReference Include="../ZeroPad.Core/ZeroPad.Core.csproj" />
+    <ProjectReference Include="../../core/ZeroPad.Core/ZeroPad.Core.csproj" />
   </ItemGroup>
 </Project>
