@@ -226,24 +226,35 @@ private fun ControllerScreen(
             }
         }
 
-        // Receiver: acknowledgements tell us the PC is there, and how fast.
+        // Receiver: acknowledgements measure latency and drive automatic recovery.
         launch {
+            var lastAckAt = System.currentTimeMillis()
             while (isActive) {
                 if (!transportReady) { delay(100); continue }
                 val ack = withContext(Dispatchers.IO) { client.receiveAck() }
+                val now = System.currentTimeMillis()
                 if (ack.received) {
+                    lastAckAt = now
                     hostSeen = true
                     latencyMs = ack.roundTripMs
                     status = if (ack.virtualOutput) "Connected · Xbox controller active"
                     else "Connected, but the PC has no virtual controller (install ViGEmBus)"
                 } else {
-                    if (hostSeen) {
+                    if (hostSeen && now - lastAckAt > 1500) {
                         hostSeen = false
                         latencyMs = null
-                        status = "PC stopped answering"
-                    } else if (System.currentTimeMillis() - startedAt > 3000) {
-                        status = if (transport == TransportMode.USB) "No answer: is the companion running and adb reverse active?"
-                        else "No answer from the PC: same Wi-Fi? correct IP and key? firewall on Private networks?"
+                        status = "PC stopped answering · checking connection"
+                    } else if (!hostSeen && now - lastAckAt > 3500) {
+                        // Recreate the socket/session after the server has had time to expire the old session.
+                        // This recovers from Wi-Fi changes, a restarted PC server, and stale UDP sockets.
+                        status = "Connection lost · reconnecting automatically"
+                        transportReady = false
+                        latencyMs = null
+                        client.close()
+                        lastAckAt = now
+                    } else if (now - startedAt > 3000 && now - lastAckAt <= 3500 && !hostSeen) {
+                        status = if (transport == TransportMode.USB) "No answer: check the companion and adb reverse"
+                        else "No answer: check same Wi-Fi, PC IP, PIN and Private-network firewall"
                     }
                     delay(100)
                 }
