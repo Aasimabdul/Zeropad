@@ -1,16 +1,16 @@
 # ZeroPad
 
-**ZeroPad** is an open-source Android-to-Windows gamepad project. The Android client uses Kotlin + Jetpack Compose; the Windows companion is C#/.NET 8. The intended output is an Xbox 360/XInput-compatible virtual controller.
+**ZeroPad** is the Windows server/companion for the [ZeroPad Remote Android gamepad](https://github.com/Aasimabdul/Zeropad-remote). The server is C#/.NET 8 and exposes an authenticated private-LAN protocol that drives an Xbox 360/XInput-compatible virtual controller.
 
-> **Status: first release (v0.1.0).** Android touch controller (landscape, two sticks, D-pad, ABXY, shoulders/triggers, Start/Select), authenticated Wi-Fi UDP and USB/ADB paths, Windows companion with a virtual Xbox 360 pad. The joystick maths, protocol and the whole phone-to-virtual-pad path are covered by automated tests (a recording pad stands in for the driver). It has **not** yet been tried on a real phone with a real game; please report what you see. QR pairing, tray UI/installer and hardware certification are not done.
+> **Status: v0.2.0 release build in progress.** The Windows companion includes a pairing dashboard, authenticated Wi-Fi/USB transport, a system-tray mode, optional Windows login auto-start, and an x64 installer. Automated protocol tests use a recording pad in place of the real driver. Physical phone/game and hardware certification still require manual verification.
 
 ## Download
 
-Get the latest APK and the Windows zip from [Releases](../../releases). Quick start: install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver, run `ZeroPad.exe`, enter the shown PC address and six-digit PIN in the phone app, then check `joy.cpl`.
+Download the Windows installer or portable companion from [ZeroPad Releases](../../releases). Install the Android controller separately from [ZeroPad Remote Releases](https://github.com/Aasimabdul/Zeropad-remote/releases). Install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver if needed, launch ZeroPad, and enter the displayed PC address and six-digit PIN in ZeroPad Remote.
 
 ## Project layout
 
-- `android/` — Kotlin + Jetpack Compose client (`com.simbuild.zeropad`)
+- `android/` — legacy Kotlin + Jetpack Compose client source; current Android distribution is maintained in [ZeroPad Remote](https://github.com/Aasimabdul/Zeropad-remote)
 - `windows/` — .NET 8 Windows companion and optional virtual controller backend
 - `windows/ZeroPad.Server.Tests/` — protocol and authentication tests
 - `protocol/` — versioned controller state and authenticated message envelope
@@ -28,6 +28,8 @@ Get the latest APK and the Windows zip from [Releases](../../releases). Quick st
 - Network round-trip-time display (not total touch-to-game latency)
 - Optional Xbox 360 virtual-controller adapter through ViGEmClient
 - Automated Android compile and Windows build/protocol-test workflows
+- System-tray background mode and optional Windows login auto-start
+- Inno Setup x64 installer, built and uploaded by the release workflow
 
 ## Build
 
