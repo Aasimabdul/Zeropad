@@ -1,72 +1,53 @@
 # ZeroPad
 
-**ZeroPad** is the Windows server/companion for the [ZeroPad Remote Android gamepad](https://github.com/Aasimabdul/Zeropad-remote). The server is C#/.NET 8 and exposes an authenticated private-LAN protocol that drives an Xbox 360/XInput-compatible virtual controller.
+**Turn your Android phone into a wireless PC gamepad.** ZeroPad is the **Windows receiver/server**: it listens for controller input from ZeroPad Remote and can pass that input to supported PC games through an Xbox 360/XInput-compatible virtual controller.
 
-> **Status: v0.2.0 release build in progress.** The Windows companion includes a pairing dashboard, authenticated Wi-Fi/USB transport, a system-tray mode, optional Windows login auto-start, and an x64 installer. Automated protocol tests use a recording pad in place of the real driver. Physical phone/game and hardware certification still require manual verification.
+> **Two apps, one setup:** install **ZeroPad on your Windows PC** and **ZeroPad Remote on your Android phone**. They are companion apps—not two versions of the same app.
 
-## Download
+## Get the right app
 
-Download the Windows installer or portable companion from [ZeroPad Releases](../../releases). Install the Android controller separately from [ZeroPad Remote Releases](https://github.com/Aasimabdul/Zeropad-remote/releases). Install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver if needed, launch ZeroPad, and enter the displayed PC address and six-digit PIN in ZeroPad Remote.
+| Where | App | Download |
+|---|---|---|
+| Windows PC | **ZeroPad** — receives phone input and connects it to games | [Download Windows installer or portable ZIP](https://github.com/Aasimabdul/Zeropad/releases/latest) |
+| Android phone | **ZeroPad Remote** — on-screen gamepad with sticks and buttons | [Download Android APK](https://github.com/Aasimabdul/Zeropad-remote/releases/latest) |
 
-## Project layout
+## Quick start
+1. Install and open [ZeroPad on Windows](https://github.com/Aasimabdul/Zeropad/releases/latest).
+2. If a game needs a virtual controller and it is not detected, review the separate [ViGEmBus driver notes](docs/driver-evaluation.md). The driver is not bundled.
+3. Install and open [ZeroPad Remote on Android](https://github.com/Aasimabdul/Zeropad-remote/releases/latest).
+4. Keep both devices on the same trusted private Wi-Fi. Enter the PC address and six-digit PIN shown by ZeroPad into ZeroPad Remote, then open the controller.
+5. Use the on-screen sticks, D-pad and buttons to send input to the PC.
 
-- `android/` — legacy Kotlin + Jetpack Compose client source; current Android distribution is maintained in [ZeroPad Remote](https://github.com/Aasimabdul/Zeropad-remote)
-- `windows/` — .NET 8 Windows companion and optional virtual controller backend
-- `windows/ZeroPad.Server.Tests/` — protocol and authentication tests
-- `protocol/` — versioned controller state and authenticated message envelope
-- `docs/` — architecture, reference research, and driver evaluation
-- `.github/workflows/` — Android and Windows CI
+**Prefer USB?** Connect the phone with USB, enable Android USB debugging, install Android platform-tools on Windows, run `adb reverse tcp:26761 tcp:26761`, then select USB in ZeroPad Remote.
 
-## Current prototype features
+## What each app does
+- **ZeroPad (this repository):** Windows receiver, pairing PIN, authenticated input handling, connection diagnostics, system-tray background mode and optional start-with-Windows.
+- **ZeroPad Remote:** Android landscape touch controller with dual analog sticks, D-pad, ABXY, shoulder/trigger buttons, Start and Select. Its source and APK releases live in the [ZeroPad Remote repository](https://github.com/Aasimabdul/Zeropad-remote).
 
-- Press-and-release D-pad and ABXY/shoulder controls
-- Drag-based analog sticks and input diagnostics
-- Wi-Fi: authenticated UDP snapshots on port 26760
-- USB cable: ADB reverse TCP path on loopback port 26761 (requires USB debugging and platform-tools)
-- Six-digit pairing PIN expanded with SHA-256; HMAC-SHA256 authentication, timestamp/session/sequence checks, authenticated acknowledgements
-- Windows validation of controller fields and input timeout reset
-- Network round-trip-time display (not total touch-to-game latency)
-- Optional Xbox 360 virtual-controller adapter through ViGEmClient
-- Automated Android compile and Windows build/protocol-test workflows
-- System-tray background mode and optional Windows login auto-start
-- Inno Setup x64 installer, built and uploaded by the release workflow
+## Features and current limits
+- Private-LAN Wi-Fi transport using authenticated UDP snapshots on port 26760.
+- USB cable transport using ADB reverse over loopback port 26761; this is not native USB HID.
+- Six-digit pairing PIN, SHA-256 key derivation, HMAC-SHA256 authentication, timestamp/session/sequence checks and authenticated acknowledgements.
+- Windows validation of controller fields and input-timeout reset.
+- Optional Xbox 360 virtual-controller backend through ViGEmClient.
+- Automated Android compile, Windows build and protocol tests; release workflow builds a Windows x64 installer and portable ZIP.
+- Trigger controls are currently on/off, not analog pressure. QR pairing is not available yet.
+
+## Downloads and project status
+- [Latest ZeroPad Windows release](https://github.com/Aasimabdul/Zeropad/releases/latest)
+- [Latest ZeroPad Remote Android release](https://github.com/Aasimabdul/Zeropad-remote/releases/latest)
+- [Android companion source](https://github.com/Aasimabdul/Zeropad-remote)
+
+Automated tests are useful build/protocol evidence, but **real-phone, real-game and Windows hardware compatibility testing is not yet certified across devices**. USB requires Developer Options and ADB. Network packets are authenticated but **not encrypted**: use a trusted private network and never expose UDP port 26760 to the public internet. ViGEmBus is retired/archived and is not bundled; see [driver evaluation](docs/driver-evaluation.md).
 
 ## Build
-
-Android requires JDK 17 and Android SDK platform 35. From the repository root:
-
-```bash
-gradle -p android assembleDebug
-```
-
 Windows requires the .NET 8 SDK:
-
 ```powershell
 dotnet build windows/ZeroPad.sln --configuration Release
 dotnet test windows/ZeroPad.sln --configuration Release
 dotnet run --project windows/ZeroPad.Server
 ```
+Android source previously kept in this repository is legacy; the current Android app is maintained in [ZeroPad Remote](https://github.com/Aasimabdul/Zeropad-remote). See [the hardware acceptance and latency test plan](docs/test-plan.md) for manual verification steps.
 
-The Windows companion shows a six-digit pairing PIN in its desktop window. Enter the Windows PC's private-LAN IP and PIN in Android. Keep the PIN private and use a trusted network only. The protocol authenticates packets but does not encrypt them; do not expose UDP port 26760 to the public internet.
-
-For USB, enable USB debugging and run `adb reverse tcp:26761 tcp:26761` on Windows after connecting the phone. Select USB in the Android connection panel.
-
-## Virtual controller driver
-
-The optional backend requires a separate ViGEmBus driver installation. ViGEmBus is retired/archived; ZeroPad does not bundle its installer. Review [driver evaluation](docs/driver-evaluation.md) and [reference research](docs/reference-research.md). If the driver is unavailable, authenticated packets can be diagnosed but games will not see a virtual controller.
-
-## Known limitations
-
-- USB requires ADB and developer options; it is not native USB HID and needs physical-device verification.
-- Trigger controls are currently on/off, not analog pressure.
-- No end-to-end latency benchmark or 4 GB PC performance results have been measured.
-- Wi-Fi/USB/driver behavior has not been certified on physical Windows 10/11 systems.
-- A green CI build is compilation/test evidence only; it is not hardware certification.
-
-## Verification
-
-See [the hardware acceptance and latency test plan](docs/test-plan.md) for the required Windows 10/11, USB/Wi-Fi, reconnect, and performance checks. Hardware tests are not claimed as complete.
-
-## License and contribution
-
-The repository uses GPL-3.0. Third-party dependencies retain their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+## License
+GPL-3.0. Third-party dependencies retain their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
