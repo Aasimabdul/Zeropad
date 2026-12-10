@@ -4,6 +4,7 @@ name: Release
 # or by clicking "Run workflow" on the Actions tab and typing a version like v0.1.0.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -15,10 +16,11 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || github.ref_name }}
+  TAG: ${{ github.event.inputs.version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v0.2.0' }}
 
 jobs:
   android:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
     runs-on: ubuntu-latest
     outputs:
       stable_key: ${{ steps.key.outputs.stable }}
@@ -76,6 +78,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -110,6 +113,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
@@ -142,4 +146,8 @@ jobs:
 
           The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.$NOTE
           EOF
-          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ZeroPad ${TAG}" --notes-file notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ZeroPad ${TAG}" --notes-file notes.md
+          fi
