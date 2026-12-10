@@ -1,9 +1,11 @@
 package com.simbuild.zeropad
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -65,6 +67,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 private val Paper = Color(0xFFF7F7F5)
 private val Ink = Color(0xFF111111)
@@ -164,6 +168,27 @@ private fun ControllerScreen(
     var hostSeen by remember { mutableStateOf(false) }
     var latencyMs by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("Not connected") }
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents != null) {
+            runCatching {
+                val uri = Uri.parse(contents)
+                val scannedHost = uri.getQueryParameter("host").orEmpty().trim()
+                val scannedPin = uri.getQueryParameter("pin").orEmpty().trim()
+                require(uri.scheme == "zeropad" && uri.host == "pair") { "Not a ZeroPad pairing QR." }
+                require(scannedHost.isNotBlank() && scannedPin.matches(Regex("[0-9]{6}"))) { "Missing host or PIN." }
+                host = scannedHost
+                pairingKey = scannedPin
+                transport = TransportMode.WIFI
+                settings.host = scannedHost
+                settings.key = scannedPin
+                settings.usb = false
+                status = "QR details loaded · tap Open controller"
+            }.onFailure {
+                status = "Invalid ZeroPad pairing QR · enter the PC details manually"
+            }
+        }
+    }
     var leftX by remember { mutableFloatStateOf(0f) }
     var leftY by remember { mutableFloatStateOf(0f) }
     var rightX by remember { mutableFloatStateOf(0f) }
@@ -226,24 +251,35 @@ private fun ControllerScreen(
             }
         }
 
-        // Receiver: acknowledgements tell us the PC is there, and how fast.
+        // Receiver: acknowledgements measure latency and drive automatic recovery.
         launch {
+            var lastAckAt = System.currentTimeMillis()
             while (isActive) {
                 if (!transportReady) { delay(100); continue }
                 val ack = withContext(Dispatchers.IO) { client.receiveAck() }
+                val now = System.currentTimeMillis()
                 if (ack.received) {
+                    lastAckAt = now
                     hostSeen = true
                     latencyMs = ack.roundTripMs
                     status = if (ack.virtualOutput) "Connected · Xbox controller active"
                     else "Connected, but the PC has no virtual controller (install ViGEmBus)"
                 } else {
-                    if (hostSeen) {
+                    if (hostSeen && now - lastAckAt > 1500) {
                         hostSeen = false
                         latencyMs = null
-                        status = "PC stopped answering"
-                    } else if (System.currentTimeMillis() - startedAt > 3000) {
-                        status = if (transport == TransportMode.USB) "No answer: is the companion running and adb reverse active?"
-                        else "No answer from the PC: same Wi-Fi? correct IP and key? firewall on Private networks?"
+                        status = "PC stopped answering · checking connection"
+                    } else if (!hostSeen && now - lastAckAt > 3500) {
+                        // Recreate the socket/session after the server has had time to expire the old session.
+                        // This recovers from Wi-Fi changes, a restarted PC server, and stale UDP sockets.
+                        status = "Connection lost · reconnecting automatically"
+                        transportReady = false
+                        latencyMs = null
+                        client.close()
+                        lastAckAt = now
+                    } else if (now - startedAt > 3000 && now - lastAckAt <= 3500 && !hostSeen) {
+                        status = if (transport == TransportMode.USB) "No answer: check the companion and adb reverse"
+                        else "No answer: check same Wi-Fi, PC IP, PIN and Private-network firewall"
                     }
                     delay(100)
                 }
@@ -281,7 +317,20 @@ private fun ControllerScreen(
                     }
                 }
                 if (transport == TransportMode.WIFI) {
-                    OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth().height(56.dp), singleLine = true, label = { Text("PC address", fontSize = 12.sp) }, placeholder = { Text("192.168.1.10", fontSize = 12.sp) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(host, { host = it }, Modifier.weight(1f).height(56.dp), singleLine = true, label = { Text("PC address", fontSize = 12.sp) }, placeholder = { Text("192.168.1.10", fontSize = 12.sp) })
+                        OutlinedButton(
+                            onClick = {
+                                val options = ScanOptions()
+                                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                    .setPrompt("Scan the Pair QR shown by ZeroPad on your PC")
+                                    .setBeepEnabled(false)
+                                    .setOrientationLocked(false)
+                                scanLauncher.launch(options)
+                            },
+                            modifier = Modifier.height(48.dp)
+                        ) { Text("Scan QR", fontSize = 12.sp) }
+                    }
                 } else {
                     Text("Enable USB debugging, connect the cable, then run adb reverse tcp:26761 tcp:26761 on the PC.", fontSize = 10.sp, color = muted)
                 }
