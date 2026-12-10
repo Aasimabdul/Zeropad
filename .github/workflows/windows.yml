@@ -39,6 +39,6 @@ jobs:
           name: zeropad-windows-x64
           path: |
             artifacts/ZeroPad/**
-            artifacts/ZeroPad-0.2.0-Setup-x64.exe
+            artifacts/ZeroPad-v0.2.0-Setup-x64.exe
           if-no-files-found: error
           retention-days: 14
