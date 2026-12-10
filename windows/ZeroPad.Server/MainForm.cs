@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Microsoft.Win32;
+using QRCoder;
 
 namespace ZeroPad.Server;
 
@@ -78,9 +79,9 @@ internal sealed class MainForm : Form
         StyleInput(_ip); StyleInput(_pin);
         var copyIp = MakeButton("Copy IP", 570, 43, 100, 36);
         copyIp.Click += (_, _) => Copy(_ip.Text);
-        var copyPin = MakeButton("Copy PIN", 680, 43, 100, 36);
-        copyPin.Click += (_, _) => Copy(_pin.Text);
-        pairing.Controls.Add(copyIp); pairing.Controls.Add(copyPin);
+        var pairQr = MakeButton("Pair QR", 680, 43, 100, 36);
+        pairQr.Click += (_, _) => ShowPairingQr();
+        pairing.Controls.Add(copyIp); pairing.Controls.Add(pairQr);
         var hint = new Label { Text = "Enter these in the ZeroPad Android app. Keep both devices on the same private Wi-Fi.", ForeColor = Color.Silver, AutoSize = true, Location = new Point(16, 100) };
         pairing.Controls.Add(hint);
 
@@ -148,6 +149,65 @@ internal sealed class MainForm : Form
         if (string.IsNullOrWhiteSpace(value)) return;
         Clipboard.SetText(value);
         Append("Copied value to clipboard.");
+    }
+
+    private void ShowPairingQr()
+    {
+        if (!_running || _pairingPin.Length != 6 || !IPAddress.TryParse(_ip.Text, out _))
+        {
+            MessageBox.Show(this, "Start the server and connect the PC to a private Wi-Fi network first.", "ZeroPad pairing", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var payload = $"zeropad://pair?host={Uri.EscapeDataString(_ip.Text)}&pin={Uri.EscapeDataString(_pairingPin)}";
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.Q);
+        using var qr = new QRCode(data);
+        using var bitmap = qr.GetGraphic(7);
+        var image = new Bitmap(bitmap);
+
+        using var dialog = new Form
+        {
+            Text = "Pair ZeroPad Remote",
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            ClientSize = new Size(330, 390),
+            BackColor = Back,
+            ForeColor = TextColor,
+            Font = new Font("Segoe UI", 10)
+        };
+        var heading = new Label
+        {
+            Text = "Scan with ZeroPad Remote",
+            ForeColor = Cyan,
+            Font = new Font("Segoe UI Semibold", 13, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleCenter,
+            Dock = DockStyle.Top,
+            Height = 42
+        };
+        var picture = new PictureBox
+        {
+            Image = image,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.White,
+            Size = new Size(250, 250),
+            Location = new Point(40, 48)
+        };
+        var hint = new Label
+        {
+            Text = "Keep both devices on the same private Wi-Fi. Treat this QR like your pairing PIN.",
+            ForeColor = Color.Silver,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Location = new Point(18, 310),
+            Size = new Size(294, 58)
+        };
+        dialog.Controls.Add(heading);
+        dialog.Controls.Add(picture);
+        dialog.Controls.Add(hint);
+        dialog.FormClosed += (_, _) => image.Dispose();
+        dialog.ShowDialog(this);
     }
 
     private void RestoreFromTray()
