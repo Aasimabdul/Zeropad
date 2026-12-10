@@ -19,64 +19,6 @@ env:
   TAG: ${{ github.event.inputs.version || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'v0.2.0' }}
 
 jobs:
-  android:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
-    runs-on: ubuntu-latest
-    outputs:
-      stable_key: ${{ steps.key.outputs.stable }}
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Install Android SDK platform
-        run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Require the persistent Android signing key
-        id: key
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-          S_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          S_ALIAS: ${{ secrets.KEY_ALIAS }}
-          S_KEYPASS: ${{ secrets.KEY_PASSWORD }}
-        shell: bash
-        run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$S_PASS" ] || [ -z "$S_ALIAS" ] || [ -z "$S_KEYPASS" ]; then
-            echo "::error::Configure KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD repository secrets before publishing. Refusing to create an APK with a temporary signing key."
-            exit 1
-          fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zeropad.jks"
-          test -s "$RUNNER_TEMP/zeropad.jks"
-          echo "stable=yes" >> "$GITHUB_OUTPUT"
-          echo "KEYSTORE_PASSWORD=$S_PASS" >> "$GITHUB_ENV"
-          echo "KEY_ALIAS=$S_ALIAS" >> "$GITHUB_ENV"
-          echo "KEY_PASSWORD=$S_KEYPASS" >> "$GITHUB_ENV"
-          echo "KEYSTORE_PATH=$RUNNER_TEMP/zeropad.jks" >> "$GITHUB_ENV"
-      - name: Unit tests (joystick math + protocol)
-        working-directory: android
-        run: gradle testDebugUnitTest
-      - name: Build signed release APK
-        working-directory: android
-        run: gradle assembleRelease
-      - name: Name and verify the APK
-        run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "ZeroPad-${TAG}-android.apk"
-          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "ZeroPad-${TAG}-android.apk"
-          ls -l "ZeroPad-${TAG}-android.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: zeropad-android
-          path: ZeroPad-*-android.apk
-          if-no-files-found: error
-
   windows:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
     runs-on: windows-latest
@@ -114,7 +56,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release v0.2.0')
-    needs: [android, windows]
+    needs: [windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -124,27 +66,21 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE: ${{ needs.android.outputs.stable_key }}
         run: |
           mkdir out
           find assets -type f -exec cp {} out/ \;
-          NOTE=""
-          if [ "$STABLE" != "yes" ]; then
-            NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a future ZeroPad release cannot install over it (uninstall first).'
-          fi
           cat > notes.md <<EOF
-          ZeroPad ${TAG}: use your Android phone as an Xbox 360 controller on Windows. Free, open source, no account, no cloud.
+          ZeroPad ${TAG}: Windows companion server for the ZeroPad Remote gamepad. Free, open source, no account, no cloud.
 
           **Windows (PC):**
           1. Install ZeroPad-${TAG}-Setup-x64.exe (recommended), or use the portable zip.
-          2. Install the ViGEmBus driver once if needed: https://github.com/nefarius/ViGEmBus/releases
+          2. Install the ViGEmBus driver if required: https://github.com/nefarius/ViGEmBus/releases
           3. Launch ZeroPad and allow Private network access in Windows Firewall. It shows your PC address and six-digit pairing PIN.
-
-          **Android (phone):** install ZeroPad-${TAG}-android.apk, type the PC address and six-digit PIN, tap *Open controller*. Phone and PC must be on the same Wi-Fi (or use USB with adb reverse).
+          4. Install the matching Android client from https://github.com/Aasimabdul/Zeropad-remote/releases and enter the PC address and PIN.
 
           Check it worked: press Win+R, type joy.cpl, open the Xbox 360 controller's Properties and move the sticks.
 
-          The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.$NOTE
+          The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
