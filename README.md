@@ -6,7 +6,7 @@
 
 ## Download
 
-Get the latest APK and the Windows zip from [Releases](../../releases). Quick start: install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver, run `ZeroPad.exe`, enter the shown address and pairing key in the phone app, then check `joy.cpl`.
+Get the latest APK and the Windows zip from [Releases](../../releases). Quick start: install the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver, run `ZeroPad.exe`, enter the shown PC address and six-digit PIN in the phone app, then check `joy.cpl`.
 
 ## Project layout
 
@@ -23,7 +23,7 @@ Get the latest APK and the Windows zip from [Releases](../../releases). Quick st
 - Drag-based analog sticks and input diagnostics
 - Wi-Fi: authenticated UDP snapshots on port 26760
 - USB cable: ADB reverse TCP path on loopback port 26761 (requires USB debugging and platform-tools)
-- Random 32-byte pairing key, HMAC-SHA256 authentication, timestamp/session/sequence checks, authenticated acknowledgements
+- Six-digit pairing PIN expanded with SHA-256; HMAC-SHA256 authentication, timestamp/session/sequence checks, authenticated acknowledgements
 - Windows validation of controller fields and input timeout reset
 - Network round-trip-time display (not total touch-to-game latency)
 - Optional Xbox 360 virtual-controller adapter through ViGEmClient
@@ -45,7 +45,7 @@ dotnet test windows/ZeroPad.sln --configuration Release
 dotnet run --project windows/ZeroPad.Server
 ```
 
-The Windows companion generates a pairing key on first run and prints it to the console. Enter the Windows PC's private-LAN IP and key in Android. Keep the key private and use a trusted network only. The protocol authenticates packets but does not encrypt them; do not expose UDP port 26760 to the public internet.
+The Windows companion shows a six-digit pairing PIN in its desktop window. Enter the Windows PC's private-LAN IP and PIN in Android. Keep the PIN private and use a trusted network only. The protocol authenticates packets but does not encrypt them; do not expose UDP port 26760 to the public internet.
 
 For USB, enable USB debugging and run `adb reverse tcp:26761 tcp:26761` on Windows after connecting the phone. Select USB in the Android connection panel.
 
