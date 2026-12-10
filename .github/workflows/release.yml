@@ -62,13 +62,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          path: assets
+          path: downloaded-artifacts
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          find assets -type f -exec cp {} out/ \;
+          find downloaded-artifacts -type f -exec cp {} out/ \;
           cat > notes.md <<EOF
           ZeroPad ${TAG}: Windows companion server for the ZeroPad Remote gamepad. Free, open source, no account, no cloud.
 
@@ -83,6 +83,9 @@ jobs:
           The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for asset in icon-512.png icon.svg make_icon.py; do
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes >/dev/null 2>&1 || true
+            done
             gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ZeroPad ${TAG}" --notes-file notes.md
