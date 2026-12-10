@@ -95,10 +95,18 @@ jobs:
           cd artifacts/ZeroPad
           rm -f *.pdb
           7z a "../../ZeroPad-${TAG}-windows-x64.zip" ZeroPad.exe README.txt
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $version = "${{ env.TAG }}".TrimStart('v')
+          iscc /DMyAppVersion=$version installer/ZeroPad.iss
       - uses: actions/upload-artifact@v4
         with:
           name: zeropad-windows
-          path: ZeroPad-*-windows-x64.zip
+          path: |
+            ZeroPad-*-windows-x64.zip
+            artifacts/ZeroPad-*-Setup-x64.exe
           if-no-files-found: error
 
   publish:
@@ -121,12 +129,12 @@ jobs:
             NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a future ZeroPad release cannot install over it (uninstall first).'
           fi
           cat > notes.md <<EOF
-          First ZeroPad release: use your Android phone as an Xbox 360 controller on Windows. Free, open source, no account, no cloud.
+          ZeroPad ${TAG}: use your Android phone as an Xbox 360 controller on Windows. Free, open source, no account, no cloud.
 
           **Windows (PC):**
-          1. Install the ViGEmBus driver once: https://github.com/nefarius/ViGEmBus/releases
-          2. Unzip ZeroPad-${TAG}-windows-x64.zip and run ZeroPad.exe (allow Private networks in the Firewall prompt).
-          3. It shows your PC address and a six-digit pairing PIN.
+          1. Install ZeroPad-${TAG}-Setup-x64.exe (recommended), or use the portable zip.
+          2. Install the ViGEmBus driver once if needed: https://github.com/nefarius/ViGEmBus/releases
+          3. Launch ZeroPad and allow Private network access in Windows Firewall. It shows your PC address and six-digit pairing PIN.
 
           **Android (phone):** install ZeroPad-${TAG}-android.apk, type the PC address and six-digit PIN, tap *Open controller*. Phone and PC must be on the same Wi-Fi (or use USB with adb reverse).
 
