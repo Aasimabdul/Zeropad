@@ -12,16 +12,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
-    private val key = ByteArray(32) { it.toByte() }
-    private val keyBase64 = Base64.getEncoder().encodeToString(key)
+    private val pin = "123456"
+    private val key = Protocol.pairingSecret(pin)
 
     @Test fun goldenVectorsMatchTheWindowsCompanion() {
         // Same constants live in windows/ZeroPad.Server.Tests/HostTests.cs.
+        val vectorKey = ByteArray(32) { it.toByte() }
         val signed = "00000000-0000-0000-0000-000000000001\n1795630000000\neyJ2IjoxfQ=="
         assertEquals("h4Etjz3TmB668vST5Fs5EpIVWSE8viQINRB5HCAxF5s=",
-            Base64.getEncoder().encodeToString(Protocol.hmac(key, signed.toByteArray())))
+            Base64.getEncoder().encodeToString(Protocol.hmac(vectorKey, signed.toByteArray())))
         assertEquals("7NwqBjtPUkGCAeJ8ztt1iCpG4b4xnh1c1ijuIP2UaFQ=",
-            Base64.getEncoder().encodeToString(Protocol.ackMac(key, "00000000-0000-0000-0000-000000000001", 7, true)))
+            Base64.getEncoder().encodeToString(Protocol.ackMac(vectorKey, "00000000-0000-0000-0000-000000000001", 7, true)))
     }
 
     @Test fun payloadHasEveryFieldTheServerRequires() {
@@ -78,7 +79,7 @@ class ProtocolTest {
         val host = FakeHost(key).also { it.start() }
         try {
             val client = GamepadTransportClient()
-            client.connect("127.0.0.1", keyBase64, TransportMode.WIFI, host.socket.localPort)
+            client.connect("127.0.0.1", pin, TransportMode.WIFI, host.socket.localPort)
             var last: AckResult? = null
             for (i in 0..9) {
                 // a thumb dragging the left stick to the right edge
@@ -102,7 +103,7 @@ class ProtocolTest {
         val host = FakeHost(key, virtualOutput = false).also { it.start() }
         try {
             val client = GamepadTransportClient()
-            client.connect("127.0.0.1", keyBase64, TransportMode.WIFI, host.socket.localPort)
+            client.connect("127.0.0.1", pin, TransportMode.WIFI, host.socket.localPort)
             client.send(GamepadSnapshot(emptySet(), 0f, 0f, 0f, 0f, 0f, 0f))
             val ack = client.receiveAck()
             assertTrue(ack.received)
@@ -114,7 +115,7 @@ class ProtocolTest {
         val host = FakeHost(ByteArray(32) { 7 }).also { it.start() }
         try {
             val client = GamepadTransportClient()
-            client.connect("127.0.0.1", keyBase64, TransportMode.WIFI, host.socket.localPort)
+            client.connect("127.0.0.1", pin, TransportMode.WIFI, host.socket.localPort)
             client.send(GamepadSnapshot(emptySet(), 1f, 0f, 0f, 0f, 0f, 0f))
             assertFalse(client.receiveAck().received)
             assertEquals(1, host.rejected) // host also refused our packet: keys differ
