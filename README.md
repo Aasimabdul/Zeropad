@@ -31,7 +31,7 @@
 - Windows validation of controller fields and input-timeout reset.
 - Optional Xbox 360 virtual-controller backend through ViGEmClient.
 - Automated Android compile, Windows build and protocol tests; release workflow builds a Windows x64 installer and portable ZIP.
-- Trigger controls are currently on/off, not analog pressure. QR pairing is not available yet.
+- Trigger controls are currently on/off, not analog pressure. QR pairing is available from the Windows receiver using **Pair QR**; scan it from ZeroPad Remote if your app version supports QR pairing.
 
 ## Downloads and project status
 - [Latest ZeroPad Windows release](https://github.com/Aasimabdul/Zeropad/releases/latest)
