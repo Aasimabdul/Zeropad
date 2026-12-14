@@ -28,6 +28,7 @@ RestartApplications=no
 Uninstallable=yes
 
 [Tasks]
+Name: "vigemdriver"; Description: "Install virtual gamepad driver (ViGEmBus 1.22.0; required for Xbox/XInput output)"; GroupDescription: "Optional components:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
