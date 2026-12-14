@@ -41,5 +41,5 @@ Name: "{group}\ZeroPad"; Filename: "{app}\ZeroPad.exe"; IconFilename: "{app}\zer
 Name: "{autodesktop}\ZeroPad"; Filename: "{app}\ZeroPad.exe"; IconFilename: "{app}\zeropad.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File \"{app}\\Install-ViGEmBus.ps1\""; Description: "Install virtual gamepad driver"; StatusMsg: "Checking and installing virtual gamepad driver..."; Flags: waituntilterminated; Tasks: vigemdriver
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-ViGEmBus.ps1"""; Description: "Install virtual gamepad driver"; StatusMsg: "Checking and installing virtual gamepad driver..."; Flags: waituntilterminated; Tasks: vigemdriver
 Filename: "{app}\ZeroPad.exe"; Description: "Launch ZeroPad"; Flags: postinstall nowait skipifsilent
