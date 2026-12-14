@@ -17,6 +17,11 @@ public sealed class ZeroPadServer : IDisposable
     private readonly UdpClient _udp;
     private readonly TcpListener _tcp;
     private readonly List<Task> _tasks = new();
+    private readonly Dictionary<IPAddress, (DateTimeOffset WindowStart, int Failures, DateTimeOffset BlockedUntil)> _udpFailures = new();
+    private readonly object _throttleGate = new();
+    private static readonly TimeSpan FailureWindow = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan BlockDuration = TimeSpan.FromSeconds(5);
+    private const int MaxFailuresPerWindow = 12;
 
     public int WifiPort { get; }
     public int UsbPort { get; }
@@ -62,16 +67,73 @@ public sealed class ZeroPadServer : IDisposable
             catch (SocketException) when (_stop.IsCancellationRequested) { return; }
             catch (SocketException) { continue; } // e.g. ICMP "port unreachable" echoes on Windows
 
+            if (IsUdpTemporarilyBlocked(datagram.RemoteEndPoint.Address))
+                continue;
+
             try
             {
                 var ack = _host.Process(datagram.Buffer);
+                ClearUdpFailures(datagram.RemoteEndPoint.Address);
                 await _udp.SendAsync(ack, datagram.RemoteEndPoint, _stop.Token);
             }
-            catch (Exception ex) when (IsRejection(ex)) { _log($"Rejected Wi-Fi input: {ex.Message}"); }
+            catch (Exception ex) when (IsRejection(ex))
+            {
+                RegisterUdpFailure(datagram.RemoteEndPoint.Address);
+                _log($"Rejected Wi-Fi input: {ex.Message}");
+            }
             catch (OperationCanceledException) { return; }
             catch (ObjectDisposedException) { return; }
             catch (Exception ex) { _log($"Wi-Fi input processing error: {ex.GetType().Name}"); }
         }
+    }
+
+    private bool IsUdpTemporarilyBlocked(IPAddress address)
+    {
+        lock (_throttleGate)
+        {
+            if (!_udpFailures.TryGetValue(address, out var entry)) return false;
+            var now = DateTimeOffset.UtcNow;
+            if (entry.BlockedUntil > now) return true;
+            if (now - entry.WindowStart > FailureWindow)
+            {
+                _udpFailures.Remove(address);
+                return false;
+            }
+            return false;
+        }
+    }
+
+    private void RegisterUdpFailure(IPAddress address)
+    {
+        lock (_throttleGate)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (_udpFailures.TryGetValue(address, out var entry) && now - entry.WindowStart <= FailureWindow)
+            {
+                var failures = entry.Failures + 1;
+                _udpFailures[address] = (entry.WindowStart, failures,
+                    failures >= MaxFailuresPerWindow ? now + BlockDuration : entry.BlockedUntil);
+                if (failures == MaxFailuresPerWindow)
+                    _log($"Temporarily throttling invalid Wi-Fi input from {address} for {BlockDuration.TotalSeconds:0} seconds.");
+            }
+            else
+            {
+                _udpFailures[address] = (now, 1, DateTimeOffset.MinValue);
+            }
+
+            if (_udpFailures.Count > 256)
+            {
+                foreach (var stale in _udpFailures
+                    .Where(pair => now - pair.Value.WindowStart > FailureWindow + BlockDuration)
+                    .Select(pair => pair.Key).Take(_udpFailures.Count - 256).ToList())
+                    _udpFailures.Remove(stale);
+            }
+        }
+    }
+
+    private void ClearUdpFailures(IPAddress address)
+    {
+        lock (_throttleGate) _udpFailures.Remove(address);
     }
 
     private async Task AcceptLoopAsync()
