@@ -6,8 +6,10 @@ This checklist distinguishes automated validation from hardware testing. A passi
 
 - [x] Windows solution compiles on GitHub Actions.
 - [x] Windows protocol tests cover valid state, invalid version/type, negative sequence, unknown button, out-of-range axes/triggers, malformed JSON, HMAC verification, and timestamp expiry.
-- [ ] Latest Android build and unit-test workflow must pass before a release.
-- [ ] Add tests for transport reconnect, timeout reset, and acknowledgement authentication.
+- [x] Host tests cover authenticated acknowledgements, wrong keys, replay/stale sequences, timeout release, reconnect after timeout, single-phone ownership, and driver failure/no-driver behavior.
+- [x] Real-socket integration tests cover Wi-Fi UDP input/ACK, forged and malformed datagrams, 60 Hz updates, USB TCP framing, oversized USB frames, and input release after disconnect.
+- [ ] Confirm the latest Android build and unit-test workflow is green before a release.
+- [ ] Add dedicated tests for repeated invalid Wi-Fi packet throttling and private IPv4 address selection where the relevant code can be exercised without Windows UI dependencies.
 
 ## Manual acceptance matrix
 
