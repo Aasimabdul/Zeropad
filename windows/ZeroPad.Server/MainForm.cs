@@ -318,9 +318,20 @@ internal sealed class MainForm : Form
         if (IsDisposed) return;
         var addresses = LocalAddresses();
         var current = _ip.Text;
-        var preferred = addresses.FirstOrDefault(a => a.StartsWith("192.168.") || a.StartsWith("10.") || a.StartsWith("172."));
+        var preferred = addresses.FirstOrDefault(IsPrivateIpv4);
         _ip.Text = preferred ?? addresses.FirstOrDefault() ?? "(no network found)";
         if (current != _ip.Text && _running) Append("Network address refreshed.");
+    }
+
+    private static bool IsPrivateIpv4(string value)
+    {
+        if (!IPAddress.TryParse(value, out var address) || address.AddressFamily != AddressFamily.InterNetwork)
+            return false;
+
+        var bytes = address.GetAddressBytes();
+        return bytes[0] == 10
+            || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+            || (bytes[0] == 192 && bytes[1] == 168);
     }
 
     private static List<string> LocalAddresses()
