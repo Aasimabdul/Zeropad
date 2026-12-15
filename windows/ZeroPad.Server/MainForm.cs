@@ -47,7 +47,7 @@ internal sealed class MainForm : Form
         _autoStartItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => SetAutoStart(!_autoStartItem.Checked)) { CheckOnClick = false, Checked = IsAutoStartEnabled() };
         trayMenu.Items.Add(_autoStartItem);
         trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("Exit ZeroPad", null, (_, _) => { _allowExit = true; Close(); });
+        trayMenu.Items.Add("Exit ZeroPad", null, (_, _) => ConfirmExit());
         _tray = new NotifyIcon { Text = "ZeroPad — gamepad server", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application, ContextMenuStrip = trayMenu, Visible = true };
         _tray.DoubleClick += (_, _) => RestoreFromTray();
         FormClosing += HandleFormClosing;
@@ -215,6 +215,17 @@ internal sealed class MainForm : Form
         Show();
         WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    private void ConfirmExit()
+    {
+        var choice = MessageBox.Show(this,
+            "Exit ZeroPad and stop the gamepad server? The phone will disconnect.",
+            "Exit ZeroPad", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2);
+        if (choice != DialogResult.Yes) return;
+        _allowExit = true;
+        Close();
     }
 
     private void HandleFormClosing(object? sender, FormClosingEventArgs e)
