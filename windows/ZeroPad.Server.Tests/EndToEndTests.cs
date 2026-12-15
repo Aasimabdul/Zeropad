@@ -116,6 +116,30 @@ public sealed class EndToEndTests
     }
 
     [Fact]
+    public async Task RepeatedInvalidWifiPacketsTemporarilyThrottleThatSender()
+    {
+        var (server, sink, log) = Start();
+        using var _s = server;
+        using var udp = new UdpClient();
+        udp.Connect(IPAddress.Loopback, server.WifiPort);
+
+        // Malformed JSON is rejected before authentication and must not receive an ACK.
+        for (var i = 0; i < 12; i++)
+            await udp.SendAsync(Encoding.UTF8.GetBytes("{"));
+
+        Assert.True(await Wait.Until(() =>
+        {
+            lock (log) return log.Any(line => line.Contains("Temporarily throttling invalid Wi-Fi input"));
+        }, 2000), "sender should be throttled after 12 rejected packets in the failure window");
+
+        // A valid packet from the same IP is dropped during the temporary block.
+        var phone = new FakePhone();
+        await udp.SendAsync(phone.Packet(leftX: 1));
+        Assert.Null(await Wait.Datagram(udp, 500));
+        Assert.Equal(0, sink.Count);
+    }
+
+    [Fact]
     public async Task UsbTcpPathWorksToo()
     {
         var (server, sink, _) = Start();
