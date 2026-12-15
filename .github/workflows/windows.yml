@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - 'windows/**'
+      - 'installer/**'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 concurrency:

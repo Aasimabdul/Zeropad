@@ -28,15 +28,18 @@ RestartApplications=no
 Uninstallable=yes
 
 [Tasks]
+Name: "vigemdriver"; Description: "Install virtual gamepad driver (ViGEmBus 1.22.0; required for Xbox/XInput output)"; GroupDescription: "Optional components:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\ZeroPad\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\windows\ZeroPad.Server\zeropad.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Install-ViGEmBus.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\ZeroPad"; Filename: "{app}\ZeroPad.exe"; IconFilename: "{app}\zeropad.ico"
 Name: "{autodesktop}\ZeroPad"; Filename: "{app}\ZeroPad.exe"; IconFilename: "{app}\zeropad.ico"; Tasks: desktopicon
 
 [Run]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-ViGEmBus.ps1"""; Description: "Install virtual gamepad driver"; StatusMsg: "Checking and installing virtual gamepad driver..."; Flags: waituntilterminated; Tasks: vigemdriver
 Filename: "{app}\ZeroPad.exe"; Description: "Launch ZeroPad"; Flags: postinstall nowait skipifsilent

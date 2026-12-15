@@ -1,7 +1,7 @@
 ZeroPad Companion - quick start
 
-1. Install the ViGEmBus driver once (needed for the virtual Xbox 360 controller):
-   https://github.com/nefarius/ViGEmBus/releases
+1. Run the ZeroPad Windows installer. The optional "Install virtual gamepad driver" task is checked by default; uncheck it to skip the driver. Xbox/XInput virtual-controller output needs ViGEmBus. The driver is retired upstream, so review the prompt and allow Windows administrator approval when requested. If automatic setup fails, use the official release page:
+   https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0
 2. Run ZeroPad.exe. When Windows Firewall asks, allow "Private networks".
 3. The window shows your PC address and a six-digit pairing PIN.
 4. On the phone: open ZeroPad, type the address and six-digit PIN, tap "Open controller".
