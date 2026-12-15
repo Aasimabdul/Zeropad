@@ -4,7 +4,6 @@ name: Release
 # or by clicking "Run workflow" on the Actions tab and typing a version like v0.1.0.
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -69,6 +68,7 @@ jobs:
         run: |
           mkdir out
           find downloaded-artifacts -type f -exec cp {} out/ \;
+          (cd out && sha256sum * > SHA256SUMS.txt)
           cat > notes.md <<EOF
           ZeroPad ${TAG}: Windows companion server for the ZeroPad Remote gamepad. Free, open source, no account, no cloud.
 
